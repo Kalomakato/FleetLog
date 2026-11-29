@@ -120,7 +120,7 @@ Do not commit real passwords or connection strings containing credentials to Git
 
 ### 5. Apply database migrations
 
-The repository includes the `InitialCreate` migration. Apply it to create the application's database schema.
+Apply all included migrations to create or update the database schema, including Identity, drivers and vehicle assignments.
 
 On macOS/Linux:
 
@@ -266,7 +266,7 @@ of EF Core CLI 8.0.31 alongside an existing global EF Core 10 tool.
 
 - Fuel and repair entries cannot yet be edited or deleted.
 - Historical entries with mileage below the vehicle's current mileage are rejected.
-- Authentication and role-based access control are not implemented. The application is currently intended as a local educational project.
+- Authentication uses ASP.NET Core Identity with User and Administrator roles. Administrators manage the fleet; drivers can access vehicles assigned to them for the current date.
 
 ## Български — Пълна документация
 
@@ -406,8 +406,8 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=localhost,
 
 #### 5. Прилагане на миграциите
 
-Хранилището включва миграцията `InitialCreate`.
-Приложете я, за да създадете структурата на базата данни.
+Приложете всички включени миграции, за да създадете или обновите
+структурата на базата данни, включително Identity, шофьори и назначения.
 
 За macOS/Linux:
 
@@ -564,5 +564,131 @@ FleetLog/
 
 - Зарежданията и ремонтите все още не могат да се редактират или изтриват.
 - По-стари записи с километраж под текущия за автомобила се отхвърлят.
-- Не са реализирани потребителски профили и контрол на достъпа чрез роли.
-  Приложението в момента е предназначено за локален учебен проект.
+- Удостоверяването използва ASP.NET Core Identity с роли User и Administrator.
+  Администраторите управляват автопарка, а шофьорите имат достъп до
+  автомобилите, назначени на тях към текущата дата.
+
+## Development demonstration data / Демонстрационни данни
+
+### English
+
+Demo seeding runs only in the `Development` environment and only when
+`DevelopmentDemo:Enabled` is `true`. Apply all database migrations first.
+
+Configure these settings through User Secrets, outside Git:
+
+| Setting | Purpose |
+| --- | --- |
+| `DevelopmentDemo:Enabled` | Enables demo seeding when set to `true`. |
+| `DevelopmentDemo:Password` | Your chosen password for all three demo driver accounts. |
+| `DevelopmentAdmin:Email` | Email for the separately configured development administrator. |
+| `DevelopmentAdmin:Password` | Password for that administrator. Configure both administrator settings together. |
+
+There are no published or default passwords. Choose passwords with at least
+8 characters, including uppercase and lowercase Latin letters, a digit,
+and a special character. Do not put passwords in source files, this README,
+screenshots, or commits.
+
+#### Configure demo drivers on macOS with zsh
+
+Run this command, then type your chosen password at the prompt and press
+Enter. Password input is hidden:
+
+```zsh
+read -s "fleetlogDemoPassword?Enter demo password: "
+```
+
+Save it without printing the password:
+
+```zsh
+if [[ -n "${fleetlogDemoPassword//[[:space:]]/}" ]]; then
+  dotnet user-secrets set "DevelopmentDemo:Password" "$fleetlogDemoPassword" --project FleetLog/FleetLog.csproj >/dev/null && echo "Demo password saved."
+else
+  echo "No password was entered. Nothing saved."
+fi
+```
+
+After seeing `Demo password saved.`, run:
+
+```zsh
+unset fleetlogDemoPassword
+dotnet user-secrets set "DevelopmentDemo:Enabled" "true" --project FleetLog/FleetLog.csproj
+dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
+```
+
+The demo drivers receive only the `User` role:
+
+| Account | Initial current assignment |
+| --- | --- |
+| `demo.driver1@example.com` | `CB8001TT` |
+| `demo.driver2@example.com` | `CB8002TT` |
+| `demo.driver3@example.com` | None; demonstrates the empty state. |
+
+Use the locally configured demo password to sign in. Administrator access
+uses the separately configured `DevelopmentAdmin` credentials.
+
+#### Seeded records and repeat starts
+
+The initial demo contains:
+
+- 3 driver accounts and 3 driver profiles.
+- 12 vehicles: `CB8001TT` through `CB8012TT`; the last is inactive.
+- 2 open assignments and 1 past assignment.
+- 12 fuel entries and 12 repairs.
+
+Search for `CB80` as an administrator to demonstrate pagination.
+
+Dates are relative to the first creation of each demo vehicle. Existing
+demo vehicles are identified by VIN and skipped on subsequent starts.
+Their dates, history, mileage, and assignments are not reset.
+
+The seeder does not reset existing account passwords. If the configured
+password differs from an existing demo account's password, startup fails
+with an explanatory message.
+
+Two consecutive starts were checked during development. Demo totals
+remained 3 accounts, 3 drivers, 12 vehicles, 3 assignments, 12 fuel entries,
+and 12 repairs.
+
+To stop running the demo seeder:
+
+```bash
+dotnet user-secrets set "DevelopmentDemo:Enabled" "false" --project FleetLog/FleetLog.csproj
+```
+
+Disabling seeding does not delete demo records or disable their accounts.
+The demo seeder does not run outside `Development`.
+
+### Български
+
+Демонстрационните данни се добавят само в среда `Development`, когато
+`DevelopmentDemo:Enabled` е `true`. Предварително приложете всички миграции.
+
+Настройките се съхраняват чрез User Secrets извън Git:
+
+- `DevelopmentDemo:Password` — избрана от вас парола за трите демо шофьора.
+- `DevelopmentDemo:Enabled` — включване или изключване на демо данните.
+- `DevelopmentAdmin:Email` и `DevelopmentAdmin:Password` — отделни данни
+  за администратора; настройват се заедно.
+
+Няма публикувани пароли или пароли по подразбиране. Използвайте поне
+8 символа, главна и малка латинска буква, цифра и специален символ.
+Командите за macOS със zsh са показани по-горе. Въвеждането на паролата
+е скрито, а записването ѝ не я показва в терминала.
+
+Профилите `demo.driver1@example.com`, `demo.driver2@example.com` и
+`demo.driver3@example.com` използват избраната демо парола и имат само
+роля `User`. Първият вижда `CB8001TT`, вторият — `CB8002TT`, а третият
+няма текущо назначение и показва празното състояние.
+
+Създават се 12 автомобила, 3 шофьора, 2 отворени и 1 приключило назначение,
+12 зареждания и 12 ремонта. Последният автомобил е неактивен.
+Търсенето по `CB80` показва резултати на повече от една страница.
+
+При повторно стартиране съществуващите демо автомобили се пропускат.
+Датите, историята, километражът и назначенията им не се презаписват.
+Паролите на съществуващите профили не се сменят автоматично.
+
+Проверени са две последователни стартирания без дублиране на записите.
+Задаването на `DevelopmentDemo:Enabled` на `false` спира добавянето,
+но не изтрива данни и не деактивира профилите.

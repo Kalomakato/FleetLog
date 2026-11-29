@@ -48,6 +48,11 @@ public class Program
             app.Configuration,
             app.Environment);
 
+        await DevelopmentDemoSeeder.SeedAsync(
+            app.Services,
+            app.Configuration,
+            app.Environment);
+
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Home/Error");

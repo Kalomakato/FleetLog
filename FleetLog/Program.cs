@@ -59,7 +59,7 @@ public class Program
 
             app.UseHsts();
         }
-
+        app.UseStatusCodePagesWithReExecute("/Home/StatusCodePage/{0}");
         app.UseHttpsRedirection();
         app.UseStaticFiles();
 

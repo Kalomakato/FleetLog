@@ -1,694 +1,867 @@
 # FleetLog
 
-FleetLog is an ASP.NET Core MVC web application for managing company vehicles, intended for municipalities and enterprises in Bulgaria.
+FleetLog is an ASP.NET Core MVC application for managing company vehicles,
+intended for municipalities and enterprises in Bulgaria.
 
-It keeps vehicle details, mileage, refuelling and repair histories in one place. The interface is in Bulgarian, distances are recorded in kilometres, and fuel quantities are recorded in litres.
+It connects vehicles, drivers, assignments, fuel entries and repairs.
+The interface is in Bulgarian, distances are recorded in kilometres,
+and fuel quantities are recorded in litres.
+
+Documentation updated on 3 December 2026.
+
+## Roles and access
+
+| Role | Access |
+| --- | --- |
+| Visitor | Public pages, registration and login. |
+| User | A linked, active driver can view currently assigned active vehicles and their fuel and repair histories, and add fuel entries and repairs. |
+| Administrator | Fleet management, driver management, assignment and release screens, and access to vehicle records. |
+
+Public registration does not grant administrator privileges.
+A registered account needs a linked driver profile and a current assignment
+before vehicles appear in “Моите автомобили”.
+
+Driver access depends on the signed-in account, active driver and vehicle,
+and assignment dates. The end date is included in the assignment period.
+
+## Main workflows
+
+### Administrator
+
+1. Configure a development administrator or sign in with an existing administrator.
+2. Add vehicles and register or select user accounts.
+3. Link user accounts to driver profiles.
+4. Assign an active vehicle to an active driver.
+5. Review assignments and set an end date when releasing a vehicle.
+
+An assignment cannot overlap another assignment for the same vehicle.
+A vehicle can be assigned again from the day after the previous end date.
+Releasing an assignment preserves its history.
+
+### Driver
+
+1. Sign in and open “Моите автомобили”.
+2. Select a currently assigned vehicle.
+3. Review its details, fuel entries and repair history.
+4. Add a fuel entry or repair with a valid date and mileage.
+5. Confirm the new record and updated vehicle mileage.
+
+Access is checked again on the server when submitting a form.
+Changing a hidden vehicle ID or losing the active assignment does not
+grant permission to create a record for that vehicle.
 
 ## Implemented features
 
-### Vehicles
-
-- View the vehicle list and individual vehicle details.
-- Add and edit vehicles.
-- Store registration number, make, model, year, VIN, fuel type, mileage and active status.
-- Validate vehicle data and prevent duplicate registration numbers and VINs.
-- Delete vehicles only when they have no associated fuel entries or repairs.
-
-### Fuel entries
-
-- View refuelling history for each vehicle.
-- Add entries containing date, litres, total cost and mileage.
-- Display the newest entries first.
-- Update the vehicle's current mileage when an entry is saved.
-- Validate required fields and numerical limits.
-- Reject future dates and mileage below the vehicle's current mileage.
-
-### Repairs
-
-- View repair history for each vehicle.
-- Add repairs containing date, description, total cost, mileage and an optional service centre.
-- Display the newest repairs first.
-- Update the vehicle's current mileage when a repair is saved.
-- Validate required fields, text lengths and numerical limits.
-- Reject future dates and mileage below the vehicle's current mileage.
-
-Fuel and repair entries currently support viewing and adding. Editing and deleting these entries are outside the current scope.
-
-### Interface
-
-- Responsive layouts for desktop and narrow screens.
-- Consistent navigation, forms, panels and action buttons.
-- Empty-history messages.
-- Bulgarian validation messages.
-- Scrollable tables on smaller screens.
-
-## Technologies
-
-- C# and .NET 8
-- ASP.NET Core MVC
-- Razor views and Tag Helpers
-- Entity Framework Core 8.0.31
-- Microsoft SQL Server
-- Bootstrap, HTML and CSS
-- jQuery Validation and Unobtrusive Validation
-
-## Prerequisites
-
-- .NET 8 SDK
-- Git
-- A running Microsoft SQL Server instance accessible from your computer
-- Entity Framework Core CLI tools, version 8.0.31
-
-SQL Server may run locally, on another server, or in a configured Docker container. Start the database server before applying migrations or running FleetLog.
-
-The repository does not provision SQL Server automatically.
-
-## Local setup
-
-Run the following commands in a terminal.
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Kalomakato/FleetLog.git
-cd FleetLog
-```
-
-All remaining commands assume you are in this repository folder, which contains the nested `FleetLog` project folder.
-
-### 2. Restore dependencies
-
-```bash
-dotnet restore
-```
-
-### 3. Install the EF Core command-line tool
-
-If the tool is not already installed:
-
-```bash
-dotnet tool install --global dotnet-ef --version 8.0.31
-```
-
-If it is already installed and needs updating to this version:
-
-```bash
-dotnet tool update --global dotnet-ef --version 8.0.31
-```
-
-Check the installed version:
-
-```bash
-dotnet ef --version
-```
-
-### 4. Configure the database connection
-
-FleetLog expects a connection string named `DefaultConnection`.
-
-The project already has a User Secrets ID configured. For local development, store your connection string using User Secrets:
-
-```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=localhost,1433;Database=FleetLog;User Id=YOUR_SQL_USER;Password=YOUR_SQL_PASSWORD;Encrypt=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
-```
-
-Replace the server, port, database name and credentials with values appropriate to your SQL Server instance.
-
-This example uses SQL Server authentication. `TrustServerCertificate=True` is intended for a local development server with a self-signed certificate. Use an appropriately configured certificate for deployment.
-
-Do not commit real passwords or connection strings containing credentials to Git.
-
-### 5. Apply database migrations
-
-Apply all included migrations to create or update the database schema, including Identity, drivers and vehicle assignments.
-
-On macOS/Linux:
-
-```bash
-export ASPNETCORE_ENVIRONMENT=Development
-dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
-```
-
-Setting the environment to `Development` allows the application configuration to load local User Secrets.
-
-The configured SQL Server account must have the permissions required to create or update the database.
-
-Existing migrations should be applied when setting up the project; creating a new migration is not required.
-
-### 6. Build and run
-
-```bash
-dotnet build
-dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
-```
-
-Open:
-
-http://localhost:5185
-
-To use the HTTPS profile, first trust the development certificate:
-
-```bash
-dotnet dev-certs https --trust
-dotnet run --project FleetLog/FleetLog.csproj --launch-profile https
-```
-
-Then open:
-
-https://localhost:7103
-### Windows alternative: LocalDB and a separate EF tool
-
-This option requires SQL Server LocalDB to be installed.
-Run these commands in PowerShell from the repository root after restoring
-dependencies. Use this instead of the global EF tool and SQL-authentication
-connection steps above.
-
-Check and start the LocalDB instance:
-
-```powershell
-sqllocaldb info
-sqllocaldb start MSSQLLocalDB
-```
-
-Configure a separate test database using Windows authentication:
-
-```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=(localdb)\MSSQLLocalDB;Database=FleetLogInstallCheck;Trusted_Connection=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
-```
-
-Clones of this project share the same User Secrets ID on the same user
-account. Setting this value replaces that account's existing connection
-setting for FleetLog.
-
-If another global EF tool version is installed, install version 8.0.31
-in a separate folder without changing the global tool:
-
-```powershell
-dotnet tool install dotnet-ef --version 8.0.31 --tool-path "$HOME\FleetLog-TestTools"
-```
-
-Run the installation command only once for this tools folder.
-
-Apply the migrations and start the application:
-
-```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-& "$HOME\FleetLog-TestTools\dotnet-ef.exe" database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
-dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
-```
-
-Keep PowerShell running and open http://localhost:5185 in a browser
-on the same computer. Press Ctrl+C when you want to stop the application.
-## Environment settings
-
-| Setting | Purpose |
+- Administrator vehicle list with registration search and pagination.
+- Stable ordering by registration number and vehicle ID.
+- Search retained when navigating between pages.
+- Vehicle creation, editing and guarded deletion.
+- Unique vehicle registration numbers and VINs.
+- Driver profiles linked to user accounts.
+- Assignment creation, overlap checks and release with preserved history.
+- Current vehicles filtered by the signed-in driver's account.
+- Empty states for unassigned drivers and empty histories.
+- Fuel and repair histories, with newest entries first.
+- Automatic vehicle mileage updates after successful submissions.
+- Bulgarian validation messages and custom 404 and 500 pages.
+- Responsive navigation, forms and scrollable tables.
+
+Vehicles with related records are protected from deletion.
+Fuel and repair entries currently support adding and viewing;
+editing and deleting those entries are outside the current scope.
+
+## Architecture
+
+FleetLog uses ASP.NET Core MVC with dependency injection and EF Core.
+
+- Controllers handle requests, authorization, model validation and responses.
+- View models define form inputs and the data displayed by Razor views.
+- Services implement business rules and reusable queries.
+- FleetLogDbContext stores domain and Identity data through EF Core.
+- Razor views and Tag Helpers render the Bulgarian interface.
+- The Admin area groups administrator screens for drivers and assignments.
+
+The five domain entities are Vehicle, Driver, VehicleAssignment,
+FuelEntry and Repair. ASP.NET Core Identity supplies account and role entities.
+
+A user account is linked to a driver profile. Assignments connect drivers
+and vehicles over date ranges. Fuel entries and repairs belong to vehicles,
+so their histories remain associated with the vehicle when drivers change.
+
+Some controller queries use FleetLogDbContext directly.
+The project does not introduce a separate repository layer over EF Core.
+
+### Service responsibilities
+
+| Component | Responsibility |
 | --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | Selects the application environment. The supplied HTTP and HTTPS launch profiles use `Development`. |
-| `ConnectionStrings:DefaultConnection` | Database connection string used by Entity Framework Core. |
-| `ConnectionStrings__DefaultConnection` | Environment-variable equivalent of the database connection setting. |
+| VehicleService | Vehicle search and pagination, duplicate checks and fuel/repair history checks. |
+| DriverService | Validate and create driver profiles; prevent linking an account twice. |
+| VehicleAssignmentService | Validate assignment dates and participants, reject overlaps and release assignments. |
+| DriverVehicleService | Return the signed-in driver's current active vehicles. |
+| VehicleAccessService | Decide whether an account may access a vehicle. |
+| FuelEntryService | Validate date and mileage, save fuel entries and update vehicle mileage. |
+| RepairService | Validate date and mileage, normalize text, save repairs and update mileage. |
+| MileageRules | Shared rule permitting mileage equal to or above the current reading. |
+| IdentitySeeder | Ensure application roles exist. |
+| DevelopmentAdminSeeder | Configure a development administrator from private settings. |
+| DevelopmentDemoSeeder | Create development demonstration accounts and fleet data. |
+| BulgarianIdentityErrorDescriber | Provide Bulgarian Identity error messages. |
 
-User Secrets are used for local development. A deployed environment must supply its own database configuration.
+### Design decisions
 
-Launch profiles are stored in `FleetLog/Properties/launchSettings.json`.
+- Authorization is enforced on the server; hiding buttons is only a UI aid.
+- Assignment end dates are inclusive, making same-day access predictable.
+- Assignment operations use serializable database transactions.
+- Historical assignments are retained instead of deleted on release.
+- Fuel and repair records and the corresponding mileage update are saved
+  together through EF Core.
+- Mileage cannot decrease; equal mileage is accepted.
+- Search pagination uses a secondary ID sort to keep ordering deterministic.
+- Read-only queries use AsNoTracking where appropriate.
+- Development seeders are separate from normal business services.
+- SQL Server is the application database; SQLite supports isolated service tests.
 
-Migrations are applied explicitly using `dotnet ef database update`; application startup does not automatically apply them.
+Serializable transactions and automated tests do not by themselves establish
+behavior under every concurrent production workload.
 
-## Project structure
+## Validation and security
+
+Validation is applied at several levels:
+
+- Browser validation provides immediate feedback.
+- Server model validation handles requests that bypass client validation.
+- Service rules reject future dates, lower mileage and assignment conflicts.
+- Database constraints enforce unique registration numbers, VINs and driver
+  account links, with foreign keys protecting relationships.
+
+ASP.NET Core Identity handles authentication and roles.
+State-changing forms use anti-forgery protection.
+Vehicle access is checked for details, histories and submission actions.
+
+EF Core generates parameterized queries. The registration search was
+checked in SQL logs and used parameters for the search and pagination.
+
+Repair descriptions containing HTML were displayed as escaped text during
+manual testing. They were not rendered as executable markup.
+
+Outside Development, unexpected exceptions use the Bulgarian error page.
+The custom 404 and 500 pages were tested locally with their actual HTTP
+status codes and without a visible stack trace. The temporary failure
+endpoint used for testing was removed.
+
+See [SECURITY-CHECKS.md](SECURITY-CHECKS.md) for the recorded checks and limits.
+These checks are not a complete security audit.
+
+## Technologies and project layout
+
+- C#, .NET 8 and ASP.NET Core MVC.
+- ASP.NET Core Identity and EF Core 8.0.31.
+- Microsoft SQL Server.
+- Razor views, Tag Helpers, Bootstrap, HTML and CSS.
+- jQuery Validation and Unobtrusive Validation.
+- xUnit, SQLite and Coverlet for automated testing.
 
 ```text
+FleetLog.sln
 FleetLog/
+├── Areas/Admin/          Administrator controllers and views
 ├── Controllers/          MVC request handling
 ├── Data/
-│   ├── Enums/            Fuel type definitions
-│   ├── Migrations/       EF Core database migrations
-│   └── Models/           Database entities
-├── ViewModels/           View data and input validation
-├── Views/                Razor pages and shared layouts
-├── wwwroot/              CSS, JavaScript and static libraries
-└── Program.cs            Application and service configuration
+│   ├── Enums/
+│   ├── Migrations/
+│   └── Models/
+├── Services/             Business rules, queries and seeders
+├── ViewModels/           Form inputs and view data
+├── Views/                Razor views and shared layouts
+├── wwwroot/              Static assets
+└── Program.cs            Dependency injection and middleware
+FleetLog.Tests/           Automated tests
+COVERAGE.md               Measured coverage and scope
+SECURITY-CHECKS.md        Manual validation and security checks
+WORKFLOW-CHECKS.md        Workflow and browser rehearsal
 ```
 
-## Manual verification
+## Setup
 
-The following flows have been checked during development:
+### Prerequisites
 
-- Vehicle navigation and details.
-- Adding fuel entries and repairs.
-- Required-field, range, date and mileage validation.
-- Updating vehicle mileage after saving an entry.
-- Keeping histories associated with the correct vehicle.
-- Empty fuel and repair histories.
-- Preventing deletion of vehicles with related records.
-- Navigation and layouts at wide and narrow screen sizes.
+- .NET 8 SDK and Git.
+- A running Microsoft SQL Server instance.
+- EF Core CLI 8.0.31.
 
-Installation was tested on a separate Windows laptop on 23 October 2026
-using a fresh clone and a new SQL Server LocalDB database.
+SQL Server may be local, remote or in a configured Docker container.
+The repository does not provision the database server automatically.
 
-The test exposed a regional-settings issue when parsing decimal validation
-limits. This was fixed in commit `6772efd`, then pulled into the Windows
-clone without making local source edits.
-
-After the fix, vehicle creation, fuel and repair entry creation, decimal
-values, mileage updates and persistence after restarting were verified.
-The Windows working tree remained clean.
-
-The test used Windows authentication for LocalDB and a separate installation
-of EF Core CLI 8.0.31 alongside an existing global EF Core 10 tool.
-
-## Current limitations
-
-- Fuel and repair entries cannot yet be edited or deleted.
-- Historical entries with mileage below the vehicle's current mileage are rejected.
-- Authentication uses ASP.NET Core Identity with User and Administrator roles. Administrators manage the fleet; drivers can access vehicles assigned to them for the current date.
-
-## Български — Пълна документация
-
-FleetLog е ASP.NET Core MVC уеб приложение за управление на служебни
-автомобили, предназначено за общини и предприятия в България.
-
-То събира на едно място данните за автомобилите, километража,
-зарежданията, ремонтите и свързаните разходи. Интерфейсът е на
-български език. Разстоянията се записват в километри, а количеството
-гориво — в литри.
-
-### Реализирани функционалности
-
-#### Автомобили
-
-- Преглед на списъка с автомобили и подробностите за всеки автомобил.
-- Добавяне и редактиране на автомобили.
-- Съхраняване на регистрационен номер, марка, модел, година, VIN,
-  вид гориво, километраж и активен статус.
-- Проверка на въведените данни.
-- Предотвратяване на дублирани регистрационни номера и VIN номера.
-- Изтриване на автомобил само когато няма свързани зареждания или ремонти.
-
-#### Зареждания
-
-- Преглед на историята на зарежданията за конкретен автомобил.
-- Добавяне на дата, количество гориво, обща сума и километраж.
-- Показване на най-новите записи първо.
-- Обновяване на текущия километраж на автомобила при записване.
-- Проверка на задължителните полета и допустимите числови стойности.
-- Отхвърляне на бъдещи дати и километраж под текущия за автомобила.
-
-#### Ремонти
-
-- Преглед на историята на ремонтите за конкретен автомобил.
-- Добавяне на дата, описание, обща сума, километраж и незадължително
-  посочване на сервиз.
-- Показване на най-новите записи първо.
-- Обновяване на текущия километраж на автомобила при записване.
-- Проверка на задължителните полета, дължината на текста и числовите стойности.
-- Отхвърляне на бъдещи дати и километраж под текущия за автомобила.
-
-Зарежданията и ремонтите могат да се преглеждат и добавят.
-Редактирането и изтриването на тези записи не са включени в текущия обхват.
-
-#### Интерфейс
-
-- Адаптивно оформление за широки и тесни екрани.
-- Единен дизайн на навигацията, формите, панелите и бутоните.
-- Съобщения при липса на записи в историята.
-- Съобщения за валидация на български език.
-- Таблици с хоризонтално превъртане при по-малки екрани.
-
-### Използвани технологии
-
-- C# и .NET 8
-- ASP.NET Core MVC
-- Razor изгледи и Tag Helpers
-- Entity Framework Core 8.0.31
-- Microsoft SQL Server
-- Bootstrap, HTML и CSS
-- jQuery Validation и Unobtrusive Validation
-
-### Предварителни изисквания
-
-- .NET 8 SDK
-- Git
-- Работещ Microsoft SQL Server, достъпен от вашия компютър
-- Entity Framework Core CLI, версия 8.0.31
-
-SQL Server може да работи локално, на отделен сървър или в конфигуриран
-Docker контейнер. Стартирайте сървъра за базата данни преди прилагане
-на миграциите или стартиране на FleetLog.
-
-Хранилището не инсталира и не конфигурира SQL Server автоматично.
-
-### Локално инсталиране и стартиране
-
-Изпълнете следните команди в терминал.
-
-#### 1. Клониране на хранилището
+### Clone and restore
 
 ```bash
 git clone https://github.com/Kalomakato/FleetLog.git
 cd FleetLog
+dotnet restore FleetLog.sln
 ```
 
-Всички следващи команди се изпълняват от основната папка на хранилището,
-която съдържа вложената папка на проекта `FleetLog`.
+Run subsequent commands from this repository root.
 
-#### 2. Възстановяване на зависимостите
+### EF Core CLI
 
-```bash
-dotnet restore
-```
-
-#### 3. Инсталиране на инструмента EF Core CLI
-
-Ако инструментът все още не е инсталиран:
+Install if needed:
 
 ```bash
 dotnet tool install --global dotnet-ef --version 8.0.31
 ```
 
-Ако вече е инсталиран и трябва да бъде обновен до тази версия:
+For an existing installation, use the update command where appropriate:
 
 ```bash
 dotnet tool update --global dotnet-ef --version 8.0.31
-```
-
-Проверете инсталираната версия:
-
-```bash
 dotnet ef --version
 ```
 
-#### 4. Настройване на връзката с базата данни
+If an incompatible newer global version is installed, use a separate tool
+folder instead of changing it:
 
-FleetLog използва низ за връзка с име `DefaultConnection`.
+```bash
+dotnet tool install dotnet-ef --version 8.0.31 --tool-path ./ef-tools
+```
 
-Проектът вече има конфигуриран идентификатор за User Secrets.
-За локална разработка запишете низа за връзка чрез:
+Invoke that installation as `./ef-tools/dotnet-ef` on macOS/Linux or
+`.\ef-tools\dotnet-ef.exe` on Windows. Do not commit generated tool files.
+
+### Database connection
+
+The project already has a User Secrets ID.
+Configure ConnectionStrings:DefaultConnection outside source control.
+
+The following command contains placeholders, not usable credentials:
 
 ```bash
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=localhost,1433;Database=FleetLog;User Id=YOUR_SQL_USER;Password=YOUR_SQL_PASSWORD;Encrypt=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
 ```
 
-Заменете сървъра, порта, името на базата данни и данните за достъп
-с подходящите стойности за вашия SQL Server.
+Use values appropriate to your SQL Server instance. Avoid exposing actual
+credentials in shared terminals, screenshots, shell history or commits.
 
-Примерът използва удостоверяване с потребителско име и парола за SQL Server.
-`TrustServerCertificate=True` е предназначено за локална разработка
-със самоподписан сертификат. При внедряване използвайте правилно
-конфигуриран сертификат.
+TrustServerCertificate=True is intended for local development with a
+self-signed certificate. Deployment requires appropriate certificate configuration.
 
-Не добавяйте реални пароли или низове за връзка с данни за достъп в Git.
+On Windows with SQL Server LocalDB installed, Windows authentication
+can be used instead:
 
-#### 5. Прилагане на миграциите
+```powershell
+sqllocaldb start MSSQLLocalDB
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=(localdb)\MSSQLLocalDB;Database=FleetLogInstallCheck;Trusted_Connection=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
+```
 
-Приложете всички включени миграции, за да създадете или обновите
-структурата на базата данни, включително Identity, шофьори и назначения.
+Clones share the project's User Secrets ID for the same operating-system
+account. Changing these settings can therefore affect another local clone.
 
-За macOS/Linux:
+### Apply migrations
+
+Start SQL Server first, then apply all existing migrations.
+
+macOS/Linux:
 
 ```bash
 export ASPNETCORE_ENVIRONMENT=Development
 dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
 ```
 
-За Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
 ```
 
-Средата `Development` позволява зареждането на локалните User Secrets.
+If DOTNET_ENVIRONMENT is already set, ensure it also selects Development.
 
-Потребителят на SQL Server трябва да има необходимите права за
-създаване или обновяване на базата данни.
+Development loads local User Secrets. The SQL account needs sufficient
+permissions to apply the migrations. Do not create a new migration just
+to install the application.
 
-При първоначално настройване се прилагат съществуващите миграции.
-Не е необходимо да създавате нова миграция.
+Application startup does not apply migrations automatically.
 
-#### 6. Компилиране и стартиране
+### Build and run
 
 ```bash
-dotnet build
+dotnet build FleetLog.sln
 dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
 ```
 
-Отворете:
+Open [http://localhost:5185](http://localhost:5185).
+Keep the terminal running; press Ctrl+C to stop the application.
 
-http://localhost:5185
-
-За HTTPS първо добавете сертификата за разработка към доверените сертификати:
+For HTTPS:
 
 ```bash
 dotnet dev-certs https --trust
 dotnet run --project FleetLog/FleetLog.csproj --launch-profile https
 ```
 
-След това отворете:
+Open [https://localhost:7103](https://localhost:7103).
 
-https://localhost:7103
+Both supplied profiles use Development.
+Deployment must supply its own configuration; development administrator
+and demo seeders do not run outside Development.
 
-#### Алтернатива за Windows: LocalDB и отделен EF инструмент
+### Configuration keys
 
-Този вариант изисква инсталиран SQL Server LocalDB.
-Изпълнете командите в PowerShell от основната папка на хранилището
-след възстановяване на зависимостите. Използвайте този вариант вместо
-стъпките по-горе за глобален EF инструмент и връзка с SQL потребител и парола.
-
-Проверете и стартирайте LocalDB инстанцията:
-
-```powershell
-sqllocaldb info
-sqllocaldb start MSSQLLocalDB
-```
-
-Настройте отделна тестова база данни с Windows удостоверяване:
-
-```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=(localdb)\MSSQLLocalDB;Database=FleetLogInstallCheck;Trusted_Connection=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
-```
-
-Клонираните копия на проекта използват един и същ User Secrets ID
-за един и същ потребителски акаунт. Задаването на тази стойност
-заменя съществуващата настройка за връзка на FleetLog за този акаунт.
-
-Ако е инсталирана друга глобална версия на EF инструмента,
-инсталирайте версия 8.0.31 в отделна папка:
-
-```powershell
-dotnet tool install dotnet-ef --version 8.0.31 --tool-path "$HOME\FleetLog-TestTools"
-```
-
-Изпълнете инсталационната команда само веднъж за тази папка.
-Глобалният EF инструмент остава непроменен.
-
-Приложете миграциите и стартирайте приложението:
-
-```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
-& "$HOME\FleetLog-TestTools\dotnet-ef.exe" database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
-dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
-```
-
-Оставете PowerShell да работи и отворете http://localhost:5185
-в браузър на същия компютър. За спиране на приложението натиснете Ctrl+C.
-
-### Настройки на средата
-
-| Настройка | Предназначение |
+| Key | Purpose |
 | --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | Определя средата на приложението. Предоставените HTTP и HTTPS профили използват `Development`. |
-| `ConnectionStrings:DefaultConnection` | Низът за връзка с базата данни, използван от Entity Framework Core. |
-| `ConnectionStrings__DefaultConnection` | Еквивалентната настройка чрез променлива на средата. |
+| ConnectionStrings:DefaultConnection | SQL Server connection string. |
+| ConnectionStrings__DefaultConnection | Environment-variable equivalent. |
+| DevelopmentAdmin:Email | Development administrator email. |
+| DevelopmentAdmin:Password | Development administrator password. |
+| DevelopmentDemo:Enabled | Enables demo seeding when true. |
+| DevelopmentDemo:Password | Shared password chosen locally for the three demo drivers. |
 
-User Secrets се използват за локална разработка.
-При внедряване трябва да се предостави отделна конфигурация
-за връзката с базата данни.
+## Development access and seed data
 
-Профилите за стартиране се намират във
-`FleetLog/Properties/launchSettings.json`.
+There are no published or default passwords.
 
-Миграциите се прилагат изрично чрез `dotnet ef database update`.
-Стартирането на приложението не ги прилага автоматично.
+Choose passwords with at least eight characters, including uppercase and
+lowercase Latin letters, a digit and a special character.
 
-### Структура на проекта
+Configure both administrator settings together.
+For example, set the administrator email:
 
-```text
-FleetLog/
-├── Controllers/          Обработка на MVC заявки
-├── Data/
-│   ├── Enums/            Дефиниции на видовете гориво
-│   ├── Migrations/       EF Core миграции
-│   └── Models/           Модели на базата данни
-├── ViewModels/           Данни за изгледите и валидация
-├── Views/                Razor изгледи и споделени оформления
-├── wwwroot/              CSS, JavaScript и статични библиотеки
-└── Program.cs            Конфигурация на приложението и услугите
+```bash
+dotnet user-secrets set "DevelopmentAdmin:Email" "fleetlog.admin@example.com" --project FleetLog/FleetLog.csproj
 ```
 
-### Ръчни проверки
-
-По време на разработката са проверени:
-
-- Навигацията между автомобилите и техните детайли.
-- Добавянето на зареждания и ремонти.
-- Валидацията на задължителни полета, стойности, дати и километраж.
-- Обновяването на километража след записване.
-- Свързването на историята с правилния автомобил.
-- Празните истории на зарежданията и ремонтите.
-- Забраната за изтриване на автомобили със свързани записи.
-- Навигацията и оформлението при широки и тесни екрани.
-
-Инсталирането е проверено на отделен Windows лаптоп на 23 октомври 2026 г.
-с ново клониране на хранилището и нова SQL Server LocalDB база данни.
-
-Тестът установи проблем с регионалните настройки при разчитане на
-десетичните граници за валидация. Той е отстранен с commit `6772efd`,
-след което поправката е изтеглена в Windows копието без локални
-промени по изходния код.
-
-След поправката са проверени създаването на автомобил, добавянето на
-зареждане и ремонт, десетичните стойности, обновяването на километража
-и запазването на данните след рестартиране. Работното копие в Windows
-остана без локални промени.
-
-Тестът използва Windows удостоверяване за LocalDB и отделна инсталация
-на EF Core CLI 8.0.31, наред със съществуващия глобален EF Core 10.
-
-### Текущи ограничения
-
-- Зарежданията и ремонтите все още не могат да се редактират или изтриват.
-- По-стари записи с километраж под текущия за автомобила се отхвърлят.
-- Удостоверяването използва ASP.NET Core Identity с роли User и Administrator.
-  Администраторите управляват автопарка, а шофьорите имат достъп до
-  автомобилите, назначени на тях към текущата дата.
-
-## Development demonstration data / Демонстрационни данни
-
-### English
-
-Demo seeding runs only in the `Development` environment and only when
-`DevelopmentDemo:Enabled` is `true`. Apply all database migrations first.
-
-Configure these settings through User Secrets, outside Git:
-
-| Setting | Purpose |
-| --- | --- |
-| `DevelopmentDemo:Enabled` | Enables demo seeding when set to `true`. |
-| `DevelopmentDemo:Password` | Your chosen password for all three demo driver accounts. |
-| `DevelopmentAdmin:Email` | Email for the separately configured development administrator. |
-| `DevelopmentAdmin:Password` | Password for that administrator. Configure both administrator settings together. |
-
-There are no published or default passwords. Choose passwords with at least
-8 characters, including uppercase and lowercase Latin letters, a digit,
-and a special character. Do not put passwords in source files, this README,
-screenshots, or commits.
-
-#### Configure demo drivers on macOS with zsh
-
-Run this command, then type your chosen password at the prompt and press
-Enter. Password input is hidden:
+On macOS with zsh, enter and save the administrator password without
+placing its literal value in the command history:
 
 ```zsh
-read -s "fleetlogDemoPassword?Enter demo password: "
+read -s "fleetlogAdminPassword?Enter administrator password: "
 ```
 
-Save it without printing the password:
+```zsh
+if [[ -n "${fleetlogAdminPassword//[[:space:]]/}" ]]; then
+  dotnet user-secrets set "DevelopmentAdmin:Password" "$fleetlogAdminPassword" --project FleetLog/FleetLog.csproj >/dev/null
+else
+  echo "No password entered; nothing saved."
+fi
+unset fleetlogAdminPassword
+```
+
+To configure the demo driver password, use the same process:
+
+```zsh
+read -s "fleetlogDemoPassword?Enter demo driver password: "
+```
 
 ```zsh
 if [[ -n "${fleetlogDemoPassword//[[:space:]]/}" ]]; then
-  dotnet user-secrets set "DevelopmentDemo:Password" "$fleetlogDemoPassword" --project FleetLog/FleetLog.csproj >/dev/null && echo "Demo password saved."
+  dotnet user-secrets set "DevelopmentDemo:Password" "$fleetlogDemoPassword" --project FleetLog/FleetLog.csproj >/dev/null
 else
-  echo "No password was entered. Nothing saved."
+  echo "No password entered; nothing saved."
 fi
-```
-
-After seeing `Demo password saved.`, run:
-
-```zsh
 unset fleetlogDemoPassword
-dotnet user-secrets set "DevelopmentDemo:Enabled" "true" --project FleetLog/FleetLog.csproj
-dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
 ```
 
-The demo drivers receive only the `User` role:
+These hidden-input commands are specifically for zsh.
+Other shells can configure the same keys through their appropriate
+private configuration workflow.
+
+After successfully setting the demo password, enable seeding:
+
+```bash
+dotnet user-secrets set "DevelopmentDemo:Enabled" "true" --project FleetLog/FleetLog.csproj
+```
+
+Restart the application in Development.
+
+### Initial demonstration fleet
 
 | Account | Initial current assignment |
 | --- | --- |
-| `demo.driver1@example.com` | `CB8001TT` |
-| `demo.driver2@example.com` | `CB8002TT` |
-| `demo.driver3@example.com` | None; demonstrates the empty state. |
+| demo.driver1@example.com | CB8001TT |
+| demo.driver2@example.com | CB8002TT |
+| demo.driver3@example.com | None, demonstrating the empty state. |
 
-Use the locally configured demo password to sign in. Administrator access
-uses the separately configured `DevelopmentAdmin` credentials.
+Demo drivers receive the User role. Administrator access uses the
+separately configured administrator credentials.
 
-#### Seeded records and repeat starts
+The initial seed creates:
 
-The initial demo contains:
+- Three driver accounts and three driver profiles.
+- Twelve vehicles, CB8001TT through CB8012TT; the last is inactive.
+- Two open assignments and one past assignment.
+- Twelve fuel entries and twelve repairs.
 
-- 3 driver accounts and 3 driver profiles.
-- 12 vehicles: `CB8001TT` through `CB8012TT`; the last is inactive.
-- 2 open assignments and 1 past assignment.
-- 12 fuel entries and 12 repairs.
+Administrator search for CB80 demonstrates pagination across multiple pages.
 
-Search for `CB80` as an administrator to demonstrate pagination.
+Dates are relative to the first creation of each demo vehicle.
+Existing demo vehicles are identified by VIN and skipped on subsequent
+starts. Their history, mileage, dates and assignments are not reset.
 
-Dates are relative to the first creation of each demo vehicle. Existing
-demo vehicles are identified by VIN and skipped on subsequent starts.
-Their dates, history, mileage, and assignments are not reset.
+Seeders do not reset existing account passwords. A mismatch between the
+configured and existing account password causes an explanatory startup failure.
 
-The seeder does not reset existing account passwords. If the configured
-password differs from an existing demo account's password, startup fails
-with an explanatory message.
+Two consecutive starts were checked without duplicate demo records.
+These counts and assignments describe the initial seed; subsequent user
+actions change them. The workflow rehearsal later assigned CB8003TT to
+demo.driver3@example.com and added fuel and repair records.
 
-Two consecutive starts were checked during development. Demo totals
-remained 3 accounts, 3 drivers, 12 vehicles, 3 assignments, 12 fuel entries,
-and 12 repairs.
-
-To stop running the demo seeder:
+Disable demo seeding with:
 
 ```bash
 dotnet user-secrets set "DevelopmentDemo:Enabled" "false" --project FleetLog/FleetLog.csproj
 ```
 
-Disabling seeding does not delete demo records or disable their accounts.
-The demo seeder does not run outside `Development`.
+This does not delete records or disable existing accounts.
 
-### Български
+## Tests and measured coverage
 
-Демонстрационните данни се добавят само в среда `Development`, когато
-`DevelopmentDemo:Enabled` е `true`. Предварително приложете всички миграции.
+Run automated tests:
 
-Настройките се съхраняват чрез User Secrets извън Git:
+```bash
+dotnet test FleetLog.sln
+```
 
-- `DevelopmentDemo:Password` — избрана от вас парола за трите демо шофьора.
-- `DevelopmentDemo:Enabled` — включване или изключване на демо данните.
-- `DevelopmentAdmin:Email` и `DevelopmentAdmin:Password` — отделни данни
-  за администратора; настройват се заедно.
+Collect coverage:
 
-Няма публикувани пароли или пароли по подразбиране. Използвайте поне
-8 символа, главна и малка латинска буква, цифра и специален символ.
-Командите за macOS със zsh са показани по-горе. Въвеждането на паролата
-е скрито, а записването ѝ не я показва в терминала.
+```bash
+dotnet test FleetLog.sln --collect:"XPlat Code Coverage" --results-directory ./TestResults
+```
 
-Профилите `demo.driver1@example.com`, `demo.driver2@example.com` и
-`demo.driver3@example.com` използват избраната демо парола и имат само
-роля `User`. Първият вижда `CB8001TT`, вторият — `CB8002TT`, а третият
-няма текущо назначение и показва празното състояние.
+Measured on 1 December 2026:
 
-Създават се 12 автомобила, 3 шофьора, 2 отворени и 1 приключило назначение,
-12 зареждания и 12 ремонта. Последният автомобил е неактивен.
-Търсенето по `CB80` показва резултати на повече от една страница.
+| Measure | Result |
+| --- | --- |
+| Tests | 111 passed, 0 failed, 0 skipped |
+| Eight business-logic services | 300/311 executable lines: 96.46% |
+| All reported files in Services | 300/597 executable lines: 50.25% |
 
-При повторно стартиране съществуващите демо автомобили се пропускат.
-Датите, историята, километражът и назначенията им не се презаписват.
-Паролите на съществуващите профили не се сменят автоматично.
+The business-logic scope includes DriverService, DriverVehicleService,
+FuelEntryService, MileageRules, RepairService, VehicleAccessService,
+VehicleAssignmentService and VehicleService.
 
-Проверени са две последователни стартирания без дублиране на записите.
-Задаването на `DevelopmentDemo:Enabled` на `false` спира добавянето,
-но не изтрива данни и не деактивира профилите.
+Startup/development seeders and BulgarianIdentityErrorDescriber are
+excluded from that business-logic total, but remain in the full report.
+
+See [COVERAGE.md](COVERAGE.md) for file-level results, methodology,
+historical baselines and limitations.
+
+Line coverage is not branch coverage. SQLite tests do not establish
+SQL Server-specific exception or concurrency behavior.
+Manual checks do not contribute to these percentages.
+
+## Recorded manual verification
+
+- Required fields with and without client validation.
+- Anti-forgery rejection, database unique indexes and parameterized search.
+- Escaped repair descriptions containing HTML.
+- Custom Bulgarian 404 and 500 pages outside Development.
+- Demo seeding without duplication across two starts.
+- Administrator assignment followed by driver fuel and repair submissions.
+- Records, calculated totals and mileage preserved after application restart.
+- Chrome and Firefox navigation and forms at normal and narrow widths.
+
+Safari and Edge were explicitly skipped during the 3 December rehearsal.
+Narrow checks used resized desktop windows, not physical mobile devices.
+
+See [WORKFLOW-CHECKS.md](WORKFLOW-CHECKS.md) and
+[SECURITY-CHECKS.md](SECURITY-CHECKS.md).
+
+A fresh-clone installation was also checked on a separate Windows laptop
+with LocalDB on 23 October 2026. A decimal-validation regional-settings
+issue was fixed in commit 6772efd. This historical installation check
+predates the later Identity, assignment and access-control features;
+it is not a fresh-install verification of the current revision.
+
+## Current limitations
+
+- Fuel and repair entries cannot be edited or deleted.
+- Historical entries below the current vehicle mileage are rejected.
+- Driver access is based on current assignments, not former assignments.
+- Release sets an assignment end date; it does not erase its history.
+- Cross-browser verification is incomplete.
+- SQL Server-specific concurrency and exception paths are not fully tested.
+
+Screenshots are optional and are not required to follow the setup.
+
+---
+
+# Български
+
+## Предназначение
+
+FleetLog е ASP.NET Core MVC приложение за управление на служебни
+автомобили в общини и предприятия.
+
+То свързва автомобили, шофьори, назначения, зареждания и ремонти.
+Интерфейсът е на български език. Разстоянията са в километри,
+а количествата гориво — в литри.
+
+Документацията е обновена на 3 декември 2026 г.
+
+## Роли и достъп
+
+| Роля | Достъп |
+| --- | --- |
+| Посетител | Публични страници, регистрация и вход. |
+| User | Свързан активен шофьор вижда текущо назначените активни автомобили, историята им и може да добавя зареждания и ремонти. |
+| Administrator | Управление на автопарка, шофьорите, назначенията и достъп до записите за автомобилите. |
+
+Публичната регистрация не предоставя администраторски права.
+Профилът трябва да бъде свързан с шофьор и да има текущо назначение,
+за да се показват автомобили в „Моите автомобили“.
+
+Достъпът зависи от вписания потребител, активния статус на шофьора
+и автомобила и периода на назначението. Крайната дата е включена.
+
+## Основни работни процеси
+
+### Администратор
+
+1. Настройва администратор за разработка или влиза със съществуващ профил.
+2. Добавя автомобили и регистрира или избира потребителски профили.
+3. Свързва потребителите с профили на шофьори.
+4. Назначава активен автомобил на активен шофьор.
+5. Преглежда назначенията и задава крайна дата при освобождаване.
+
+Назначенията за един автомобил не могат да се припокриват.
+Ново назначение е възможно от деня след предходната крайна дата.
+Освобождаването запазва историята.
+
+### Шофьор
+
+1. Влиза в профила си и отваря „Моите автомобили“.
+2. Избира текущо назначен автомобил.
+3. Преглежда данните, зарежданията и ремонтите.
+4. Добавя зареждане или ремонт с валидна дата и километраж.
+5. Проверява новия запис и обновения километраж.
+
+Сървърът проверява достъпа отново при изпращане на формата.
+Променен скрит идентификатор или прекратен достъп не дават право
+за създаване на запис за автомобила.
+
+## Функционалности
+
+- Администраторски списък с търсене по регистрационен номер и странициране.
+- Стабилна подредба по регистрационен номер и идентификатор.
+- Запазване на търсенето при преминаване между страниците.
+- Добавяне, редактиране и защитено изтриване на автомобили.
+- Уникални регистрационни номера и VIN.
+- Шофьорски профили, свързани с потребителски акаунти.
+- Назначаване, проверка за припокриване и освобождаване с история.
+- Филтриране на автомобилите според вписания шофьор.
+- Съобщения при липса на назначения или записи.
+- Истории на зарежданията и ремонтите с най-новите записи първо.
+- Автоматично обновяване на километража при успешно записване.
+- Българска валидация и собствени страници за грешки 404 и 500.
+- Адаптивни форми, навигация и таблици с превъртане.
+
+Автомобилите със свързани записи са защитени от изтриване.
+Зарежданията и ремонтите могат да се добавят и преглеждат;
+редактиране и изтриване не са включени.
+
+## Архитектура и отговорности
+
+Приложението използва MVC, внедряване на зависимости и EF Core.
+
+- Контролерите обработват заявки, права, валидация и отговори.
+- View моделите описват входните данни и съдържанието на изгледите.
+- Услугите съдържат бизнес правила и многократно използвани заявки.
+- FleetLogDbContext управлява домейн данните и Identity.
+- Razor изгледите и Tag Helpers изграждат интерфейса.
+- Областта Admin групира екраните за шофьори и назначения.
+
+Домейн моделите са Vehicle, Driver, VehicleAssignment, FuelEntry и Repair.
+Identity предоставя моделите за потребители и роли.
+
+Назначенията свързват шофьори и автомобили за определен период.
+Зарежданията и ремонтите принадлежат на автомобила, така че историята
+се запазва при смяна на шофьора.
+
+Част от заявките в контролерите използват FleetLogDbContext директно.
+Няма отделен repository слой над EF Core.
+
+| Компонент | Отговорност |
+| --- | --- |
+| VehicleService | Търсене, странициране, проверки за дублиране и история на зарежданията и ремонтите. |
+| DriverService | Валидация и създаване на шофьори; предотвратяване на повторно свързване на акаунт. |
+| VehicleAssignmentService | Дати, участници, припокриване и освобождаване на назначения. |
+| DriverVehicleService | Текущите активни автомобили на вписания шофьор. |
+| VehicleAccessService | Проверка на правото за достъп до автомобил. |
+| FuelEntryService | Дата, километраж, запис на зареждане и обновяване на автомобила. |
+| RepairService | Дата, километраж, нормализиране на текст, запис на ремонт и обновяване на автомобила. |
+| MileageRules | Общо правило за километраж, равен на или над текущия. |
+| IdentitySeeder | Създаване на необходимите роли. |
+| DevelopmentAdminSeeder | Администратор за разработка чрез частни настройки. |
+| DevelopmentDemoSeeder | Демонстрационни профили и данни. |
+| BulgarianIdentityErrorDescriber | Български съобщения за грешки на Identity. |
+
+Структурата на папките е показана в английската секция.
+FleetLog.Tests съдържа автоматизираните тестове, а отделните Markdown
+отчети документират покритието и ръчните проверки.
+
+## Проектни решения
+
+- Правата се проверяват на сървъра; скриването на бутони не е защита.
+- Крайната дата на назначението е включена в периода.
+- Операциите по назначения използват serializable транзакции.
+- Освобождаването запазва историческия запис.
+- Зареждането или ремонтът и новият километраж се записват заедно чрез EF Core.
+- Километражът не може да намалява; равна стойност е допустима.
+- Допълнителното сортиране по ID осигурява детерминирана подредба.
+- При подходящите заявки само за четене се използва AsNoTracking.
+- Демонстрационното зареждане е отделено от бизнес услугите.
+- Приложението използва SQL Server, а изолираните тестове — SQLite.
+
+Транзакциите и тестовете не доказват поведението при всички възможни
+конкурентни заявки в реална среда.
+
+## Валидация и сигурност
+
+- Клиентската валидация предоставя незабавна обратна връзка.
+- Сървърната валидация обработва и заявки, заобикалящи браузърните проверки.
+- Услугите отхвърлят бъдещи дати, по-нисък километраж и конфликтни назначения.
+- Уникални индекси защитават регистрационните номера, VIN и връзката с акаунт.
+- Външните ключове защитават връзките между записите.
+- Identity управлява удостоверяването и ролите.
+- Формите, променящи данни, използват anti-forgery защита.
+- Достъпът се проверява за данните, историята и добавянето на записи.
+
+Проверената SQL заявка за търсене използва параметри за текста
+и страницирането. HTML в описание на ремонт се показваше като
+екраниран текст, без изпълнение като код.
+
+Извън Development неочакваните грешки използват българска страница.
+Страниците 404 и 500 са проверени локално с правилните HTTP кодове
+и без видима следа на стека. Временният тестов endpoint е премахнат.
+
+Подробности: [SECURITY-CHECKS.md](SECURITY-CHECKS.md).
+Това не представлява пълен одит на сигурността.
+
+## Технологии и настройване
+
+Използват се .NET 8, ASP.NET Core MVC и Identity, EF Core 8.0.31,
+SQL Server, Razor, Bootstrap, jQuery Validation, xUnit, SQLite и Coverlet.
+
+Необходими са .NET 8 SDK, Git, работещ SQL Server и EF Core CLI 8.0.31.
+SQL Server може да е локален, отдалечен или в конфигуриран Docker контейнер.
+Хранилището не го инсталира автоматично.
+
+### Клониране и инструменти
+
+```bash
+git clone https://github.com/Kalomakato/FleetLog.git
+cd FleetLog
+dotnet restore FleetLog.sln
+dotnet tool install --global dotnet-ef --version 8.0.31
+```
+
+Последната команда е за липсващ инструмент.
+При съществуваща инсталация използвайте подходящата команда за обновяване
+или отделна папка за инструментите, както е описано в английската секция.
+
+Всички команди се изпълняват от основната папка на хранилището.
+
+### Връзка с базата данни
+
+Проектът има конфигуриран User Secrets ID.
+Настройте ConnectionStrings:DefaultConnection извън Git.
+
+Примерът съдържа заместители, а не реални данни за достъп:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=localhost,1433;Database=FleetLog;User Id=YOUR_SQL_USER;Password=YOUR_SQL_PASSWORD;Encrypt=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
+```
+
+Не публикувайте реални пароли в команди, история на терминала,
+снимки или commits. TrustServerCertificate=True е за локална разработка;
+при внедряване е нужна подходяща конфигурация на сертификатите.
+
+За Windows с инсталиран LocalDB:
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" 'Server=(localdb)\MSSQLLocalDB;Database=FleetLogInstallCheck;Trusted_Connection=True;TrustServerCertificate=True;' --project FleetLog/FleetLog.csproj
+```
+
+Копията на проекта споделят User Secrets ID за един и същ потребител
+на операционната система. Промяна на настройка може да засегне друго копие.
+
+### Миграции и стартиране
+
+Първо стартирайте SQL Server.
+
+macOS/Linux:
+
+```bash
+export ASPNETCORE_ENVIRONMENT=Development
+dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
+```
+
+Windows PowerShell:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
+```
+
+Ако DOTNET_ENVIRONMENT вече е зададена, тя също трябва да избира Development.
+
+Прилагат се всички съществуващи миграции. Не създавайте нова миграция
+само за инсталиране. Приложението не ги прилага автоматично при старт.
+
+```bash
+dotnet build FleetLog.sln
+dotnet run --project FleetLog/FleetLog.csproj --launch-profile http
+```
+
+Отворете [http://localhost:5185](http://localhost:5185).
+За спиране използвайте Ctrl+C.
+
+За HTTPS:
+
+```bash
+dotnet dev-certs https --trust
+dotnet run --project FleetLog/FleetLog.csproj --launch-profile https
+```
+
+Отворете [https://localhost:7103](https://localhost:7103).
+
+Профилите използват Development и зареждат локалните User Secrets.
+При внедряване се предоставя отделна конфигурация.
+Еквивалентът на низа за връзка като променлива на средата е
+ConnectionStrings__DefaultConnection.
+
+## Администратор и демонстрационни данни
+
+Няма публикувани пароли или пароли по подразбиране.
+
+Настройте чрез User Secrets:
+
+| Настройка | Предназначение |
+| --- | --- |
+| DevelopmentAdmin:Email | Имейл на администратора за разработка. |
+| DevelopmentAdmin:Password | Неговата парола; настройва се заедно с имейла. |
+| DevelopmentDemo:Enabled | Включва демо зареждането при true. |
+| DevelopmentDemo:Password | Локално избрана обща парола за трите демо шофьора. |
+
+Паролите трябва да имат поне осем символа, главна и малка латинска буква,
+цифра и специален символ.
+
+Командите за скрито въвеждане и записване на администраторската
+и демо паролата в macOS със zsh са дадени в английската секция.
+Те не са команди за Bash или PowerShell.
+
+След успешно задаване на демо паролата:
+
+```bash
+dotnet user-secrets set "DevelopmentDemo:Enabled" "true" --project FleetLog/FleetLog.csproj
+```
+
+Рестартирайте приложението в Development след прилагане на миграциите.
+
+### Първоначален набор
+
+| Профил | Първоначално текущо назначение |
+| --- | --- |
+| demo.driver1@example.com | CB8001TT |
+| demo.driver2@example.com | CB8002TT |
+| demo.driver3@example.com | Няма; показва празното състояние. |
+
+Демо шофьорите получават само роля User.
+Администраторът използва отделните DevelopmentAdmin настройки.
+
+Създават се три акаунта и три шофьора, дванадесет автомобила
+CB8001TT–CB8012TT, две отворени и едно минало назначение,
+дванадесет зареждания и дванадесет ремонта.
+Последният автомобил е неактивен.
+
+Търсене по CB80 като администратор демонстрира повече от една страница.
+
+Датите са спрямо първото създаване на автомобила.
+Съществуващите демо автомобили се разпознават по VIN и се пропускат.
+Историята, километражът и назначенията не се презаписват.
+
+Паролите не се сменят автоматично. Несъответствие между конфигурираната
+парола и съществуващия профил води до обяснителна грешка при стартиране.
+
+Две последователни стартирания са проверени без дублиране.
+Посочените назначения и бройки описват първоначалното състояние.
+По-късните действия ги променят: при проверката на работния процес
+CB8003TT беше назначен на demo.driver3@example.com и получи нови записи.
+
+Изключване на демо зареждането:
+
+```bash
+dotnet user-secrets set "DevelopmentDemo:Enabled" "false" --project FleetLog/FleetLog.csproj
+```
+
+Това не изтрива данните и не деактивира профилите.
+Демо и администраторското зареждане не работят извън Development.
+
+## Тестове и измерено покритие
+
+```bash
+dotnet test FleetLog.sln
+```
+
+Събиране на покритие:
+
+```bash
+dotnet test FleetLog.sln --collect:"XPlat Code Coverage" --results-directory ./TestResults
+```
+
+Измерено на 1 декември 2026 г.:
+
+| Показател | Резултат |
+| --- | --- |
+| Тестове | 111 успешни, 0 неуспешни, 0 пропуснати |
+| Осем услуги с бизнес логика | 300/311 изпълними реда: 96.46% |
+| Всички отчетени файлове в Services | 300/597 изпълними реда: 50.25% |
+
+Бизнес обхватът включва DriverService, DriverVehicleService,
+FuelEntryService, MileageRules, RepairService, VehicleAccessService,
+VehicleAssignmentService и VehicleService.
+
+Seeders и BulgarianIdentityErrorDescriber не участват в този бизнес
+процент, но остават в пълния отчет.
+
+[COVERAGE.md](COVERAGE.md) съдържа резултатите по файлове, методиката
+и ограниченията. Покритието на редовете не е покритие на разклоненията.
+SQLite тестовете не доказват специфичното поведение на SQL Server
+при изключения и конкурентни заявки. Ръчните проверки не участват в процента.
+
+## Документирани ръчни проверки
+
+- Задължителни полета с включена и заобиколена клиентска валидация.
+- Anti-forgery защита, уникални индекси и параметризирано търсене.
+- Екранирани описания на ремонти, съдържащи HTML.
+- Български страници 404 и 500 извън Development.
+- Повторно демо зареждане без дублиране.
+- Назначаване от администратор и добавяне на записи от шофьора.
+- Запазване на записи, изчислени общи стойности и километраж след рестарт.
+- Навигация и форми в Chrome и Firefox при нормална и малка ширина.
+
+Safari и Edge са изрично пропуснати при проверката на 3 декември.
+Използвани са стеснени настолни прозорци, а не физически мобилни устройства.
+
+Подробности:
+[WORKFLOW-CHECKS.md](WORKFLOW-CHECKS.md) и
+[SECURITY-CHECKS.md](SECURITY-CHECKS.md).
+
+На 23 октомври 2026 г. е проверено ново клониране на отделен Windows
+лаптоп с LocalDB. Проблем с регионалните настройки при десетична
+валидация е отстранен с commit 6772efd. Тази историческа проверка
+предхожда Identity, назначенията и по-късните ограничения на достъпа.
+Тя не доказва инсталиране на текущата версия от нулата.
+
+## Ограничения
+
+- Зарежданията и ремонтите не могат да се редактират или изтриват.
+- Исторически записи под текущия километраж се отхвърлят.
+- Достъпът на шофьора зависи от текущите, а не от миналите назначения.
+- Освобождаването задава крайна дата и запазва историята.
+- Проверката на всички браузъри не е завършена.
+- Специфичните за SQL Server конкурентни сценарии и изключения
+  не са напълно покрити с тестове.
+
+Снимките на екрана са незадължителни за настройването и използването.

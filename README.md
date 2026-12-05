@@ -361,9 +361,54 @@ fi
 unset fleetlogDemoPassword
 ```
 
-These hidden-input commands are specifically for zsh.
-Other shells can configure the same keys through their appropriate
-private configuration workflow.
+### Windows PowerShell: configure passwords privately
+
+The preceding hidden-input commands are for zsh. On Windows PowerShell,
+use the following process from the repository root.
+
+For the administrator, first configure DevelopmentAdmin:Email as shown
+above. Configure its password with:
+
+```powershell
+$fleetlogSecretKey = "DevelopmentAdmin:Password"
+```
+
+For the demo drivers, use this key instead:
+
+```powershell
+$fleetlogSecretKey = "DevelopmentDemo:Password"
+```
+
+Choose one key at a time, then enter the corresponding password privately:
+
+```powershell
+$fleetlogSecurePassword = Read-Host "Enter the chosen password" -AsSecureString
+```
+
+Save it without displaying it:
+
+```powershell
+try {
+    $fleetlogPlainPassword = [System.Net.NetworkCredential]::new("", $fleetlogSecurePassword).Password
+    if ([string]::IsNullOrWhiteSpace($fleetlogPlainPassword)) {
+        throw "No password entered."
+    }
+
+    dotnet user-secrets set "$fleetlogSecretKey" "$fleetlogPlainPassword" --project FleetLog/FleetLog.csproj > $null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not save the password."
+    }
+
+    Write-Host "Password saved."
+}
+finally {
+    Remove-Variable fleetlogPlainPassword, fleetlogSecurePassword, fleetlogSecretKey -ErrorAction SilentlyContinue
+}
+```
+
+Repeat with the other key if configuring both administrator and demo access.
+Keep the passwords private. These commands save settings in User Secrets,
+not in tracked project files.
 
 After successfully setting the demo password, enable seeding:
 
@@ -747,9 +792,17 @@ ConnectionStrings__DefaultConnection.
 Паролите трябва да имат поне осем символа, главна и малка латинска буква,
 цифра и специален символ.
 
-Командите за скрито въвеждане и записване на администраторската
-и демо паролата в macOS със zsh са дадени в английската секция.
-Те не са команди за Bash или PowerShell.
+В английската секция са дадени отделни инструкции за macOS със zsh
+и за Windows PowerShell. Използвайте командите за вашата среда.
+
+В PowerShell изберете DevelopmentAdmin:Password за администратора
+или DevelopmentDemo:Password за демо шофьорите. След това въведете
+паролата чрез Read-Host с -AsSecureString и изпълнете блока за записване.
+Настройвайте по един ключ наведнъж. За администратора предварително
+задайте и DevelopmentAdmin:Email.
+
+Паролите се записват в User Secrets, а не в проследявани файлове.
+Не ги включвайте в снимки, документация или commits.
 
 След успешно задаване на демо паролата:
 
@@ -865,3 +918,51 @@ Safari и Edge са изрично пропуснати при проверка�
   не са напълно покрити с тестове.
 
 Снимките на екрана са незадължителни за настройването и използването.
+## Fresh Windows installation check — 5 December 2026
+
+A fresh clone was tested in a new folder against a newly created
+LocalDB database named FleetLogFreshCheck20261205.
+
+- Dependency restore succeeded.
+- EF Core CLI 8.0.31 was installed separately from the global 10.0.9 tool.
+- All three existing migrations completed successfully.
+- Demo seeding and sign-in as demo.driver1@example.com succeeded.
+- A fuel entry for CB8001TT saved with 20.50 litres, cost 55.25
+  and mileage 31100.
+- The history displayed the decimal values as 20,50 and 55,25
+  under the Windows regional formatting.
+- No tracked files changed in the Windows clone.
+  Only the locally installed ef-tools folder was untracked.
+
+The check exposed missing PowerShell password-configuration instructions.
+These were added to this README. Passwords were stored in User Secrets;
+no local credentials or generated tools were committed.
+
+This check verified driver sign-in and a saved decimal fuel entry.
+Administrator sign-in and persistence after restarting were not
+separately verified during this Windows session.
+
+## Проверка на нова Windows инсталация — 5 декември 2026 г.
+
+Ново клониране в отделна папка беше проверено с новосъздадена
+LocalDB база FleetLogFreshCheck20261205.
+
+- Зависимостите бяха възстановени успешно.
+- EF Core CLI 8.0.31 беше инсталиран отделно от глобалния инструмент 10.0.9.
+- Трите съществуващи миграции преминаха успешно.
+- Демо зареждането и входът с demo.driver1@example.com бяха успешни.
+- За CB8001TT беше записано зареждане с 20.50 литра, стойност 55.25
+  и километраж 31100.
+- Историята показваше десетичните стойности като 20,50 и 55,25
+  според регионалното форматиране на Windows.
+- Нямаше промени в проследяваните файлове на Windows копието.
+  Единствено локалната папка ef-tools беше непроследявана.
+
+Проверката установи липсващи инструкции за задаване на пароли
+в PowerShell. Те са добавени в този README. Паролите са съхранени
+в User Secrets; локални данни за достъп и генерирани инструменти
+не са включени в Git.
+
+Проверени са входът на шофьор и записването на зареждане с десетични
+стойности. Входът на администратор и запазването след рестартиране
+не са проверявани отделно в тази Windows сесия.

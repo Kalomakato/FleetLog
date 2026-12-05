@@ -7,3 +7,6 @@ riderModule.iml
 .DS_Store
 # Generated test and coverage results
 TestResults/
+
+# Locally installed EF Core tools
+/ef-tools/

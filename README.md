@@ -966,3 +966,11 @@ LocalDB база FleetLogFreshCheck20261205.
 Проверени са входът на шофьор и записването на зареждане с десетични
 стойности. Входът на администратор и запазването след рестартиране
 не са проверявани отделно в тази Windows сесия.
+
+## Release audit / Одит преди предаване
+
+See [RELEASE-AUDIT.md](RELEASE-AUDIT.md) for the structural checks,
+Release build and test results, and remaining verification items.
+
+Вижте [RELEASE-AUDIT.md](RELEASE-AUDIT.md) за проверките на структурата,
+Release компилацията, тестовете и оставащите проверки.

@@ -228,6 +228,21 @@ dotnet tool install dotnet-ef --version 8.0.31 --tool-path ./ef-tools
 Invoke that installation as `./ef-tools/dotnet-ef` on macOS/Linux or
 `.\ef-tools\dotnet-ef.exe` on Windows. Do not commit generated tool files.
 
+When using the separate tool installation on Windows, run migrations
+from the repository root with:
+
+При отделна инсталация на инструмента в Windows изпълнете миграциите
+от основната папка на хранилището чрез:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:DOTNET_ENVIRONMENT = "Development"
+.\ef-tools\dotnet-ef.exe database update --project FleetLog/FleetLog.csproj --startup-project FleetLog/FleetLog.csproj
+```
+
+Configure the database connection first, as described below.
+Първо настройте връзката с базата данни, както е описано по-долу.
+
 ### Database connection
 
 The project already has a User Secrets ID.

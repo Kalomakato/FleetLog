@@ -49,13 +49,13 @@ Changes since the recorded measurement were documentation changes.
 
 ## Git history requirement
 
-The development-period requirement is at least 30 meaningful commits
-across at least 7 distinct dates.
+Verified on 6 December 2026 at commit 8a3a40e:
 
-Final verification of this requirement remains pending.
-Recount commits and distinct dates for the relevant development period
-before submission. Do not substitute the repository's overall history
-for the required period.
+- 30 commits for 11 November–6 December 2026.
+- 17 distinct author dates among those commits.
+- main and origin/main point to the same commit.
+
+The minimum requirements of 30 commits and 7 distinct dates are met.
 
 ## Other verification evidence
 
@@ -68,9 +68,6 @@ for the required period.
 
 ## Outstanding items and limitations
 
-- Complete the final development-period Git history check.
-- Resolve the local punctuation edit in SECURITY-CHECKS.md
-  before the final working-tree check.
 - Safari and Edge were skipped; their compatibility is not verified.
 - Narrow-layout checks used desktop browser windows, not physical phones.
 - SQLite tests do not establish all SQL Server-specific exception
@@ -133,13 +130,13 @@ Chrome Incognito без вход в GitHub.
 
 ## Изискване към Git историята
 
-Изискването за периода на разработката е поне 30 съдържателни commits
-в поне 7 различни дати.
+Проверено на 6 декември 2026 г. при commit 8a3a40e:
 
-Окончателната проверка на това изискване предстои.
-Преди предаване пребройте отново commits и различните дати
-за съответния период на разработката. Общата история на хранилището
-не замества проверката за изисквания период.
+- 30 commits за периода 11 ноември–6 декември 2026 г.
+- 17 различни авторски дати сред тези commits.
+- main и origin/main сочат към един и същ commit.
+
+Минималните изисквания за 30 commits и 7 различни дати са изпълнени.
 
 ## Други доказателства от проверките
 
@@ -154,9 +151,7 @@ Chrome Incognito без вход в GitHub.
 
 ## Незавършени задачи и ограничения
 
-- Окончателна проверка на Git историята за периода на разработката.
-- Отстраняване на локалната пунктуационна промяна в SECURITY-CHECKS.md
-  преди окончателната проверка на работното копие.
+
 - Safari и Edge са пропуснати; съвместимостта с тях не е потвърдена.
 - Проверени са тесни прозорци на настолни браузъри, а не физически телефони.
 - SQLite тестовете не установяват всички специфични за SQL Server
